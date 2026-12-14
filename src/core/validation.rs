@@ -18,6 +18,13 @@ pub fn is_valid_alias_name(name: &str) -> bool {
     !name.is_empty() && !name.chars().any(char::is_whitespace) && !name.contains('=')
 }
 
+pub fn is_valid_alias_name_for_shell(name: &str, shell: &ShellType) -> bool {
+    // Bash rejects shell metacharacters, quoting characters, '$' and '/'.
+    const BASH_INVALID: &str = r#""$&'()/;<>\`|"#;
+    is_valid_alias_name(name)
+        && (*shell != ShellType::Bash || !name.contains(|c: char| BASH_INVALID.contains(c)))
+}
+
 pub fn is_valid_tag(tag: &str) -> bool {
     !tag.is_empty() && tag.trim() == tag && !tag.chars().any(char::is_whitespace)
 }
@@ -30,13 +37,17 @@ pub fn validate_catalog(catalog: &AliasCatalog, shell: &ShellType) -> Validation
     let valid_names = catalog
         .aliases
         .keys()
-        .filter(|name| is_valid_alias_name(name))
+        .filter(|name| is_valid_alias_name_for_shell(name, shell))
         .map(String::as_str);
     let conflicts = conflict_warnings(valid_names, shell);
 
     for (name, alias) in &catalog.aliases {
         if !is_valid_alias_name(name) {
             report.errors.push(format!("Alias '{name}' has an invalid name; names must not be empty or contain whitespace or '='."));
+        } else if !is_valid_alias_name_for_shell(name, shell) {
+            report
+                .errors
+                .push(format!("Alias '{name}' has an invalid name for {shell}."));
         }
         for tag in &alias.tags {
             if !is_valid_tag(tag) {
