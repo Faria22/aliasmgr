@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+### Fixed
+- Keep relative `init --catalog` and `--config` paths anchored to the initialization directory after changing directories.
+
 ## 2.0.2 - 2026-10-22
 ### Fixed
 - Save catalogs atomically and serialize concurrent mutations to prevent partial writes and lost updates.

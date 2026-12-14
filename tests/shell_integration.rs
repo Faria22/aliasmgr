@@ -75,6 +75,45 @@ aliasmgr sync || exit 84
 }
 
 #[test]
+fn relative_init_paths_stay_with_the_original_directory_in_both_shells() {
+    for shell in ["bash", "zsh"] {
+        let directory = tempfile::tempdir().unwrap();
+        let script = format!(
+            r#"
+cd "$2" || exit 10
+mkdir original child || exit 11
+ln -s original "it's here" || exit 12
+ln -s . "child/it's here" || exit 13
+"$1" init {shell} --catalog "it's here/catalog" --config "it's here/config" > init.sh || exit 14
+
+echo 'probe = "echo original"' > original/catalog
+echo 'probe = "echo other"' > child/catalog
+echo '[list]
+columns = ["name"]' > original/config
+echo '[list]
+columns = ["command"]' > child/config
+source ./init.sh || exit 15
+[ "$ALIASMGR_CATALOG_PATH" = "$(pwd -P)/it's here/catalog" ] || exit 25
+[ "$ALIASMGR_CONFIG_PATH" = "$(pwd -P)/it's here/config" ] || exit 26
+alias probe | grep -q 'echo original' || exit 16
+cd child || exit 17
+echo 'probe = "echo updated"' > ../original/catalog
+__aliasmgr_prompt_sync
+alias probe | grep -q 'echo updated' || exit 18
+unalias probe
+aliasmgr sync || exit 19
+alias probe | grep -q 'echo updated' || exit 20
+aliasmgr list | grep -qx 'probe' || exit 21
+aliasmgr add written 'echo saved' --yes || exit 22
+grep -q written ../original/catalog || exit 23
+[ "$(cat catalog)" = 'probe = "echo other"' ] || exit 24
+"#
+        );
+        assert_success(run_shell(shell, &script, directory.path()).unwrap());
+    }
+}
+
+#[test]
 fn bash_prompt_sync_reconciles_catalog_and_preserves_hooks_and_status() {
     let catalog = tempfile::NamedTempFile::new().unwrap();
     let script = r#"
