@@ -64,6 +64,8 @@ Notes:
 - When the effective catalog changes, aliases tracked by that terminal are removed with targeted, quiet `unalias` commands before all current active aliases are added back.
 - This avoids `unalias -a`, so aliases maintained outside aliasmgr are not cleared.
 - Disabled aliases, invalid alias names, and Zsh global aliases in non-Zsh shells are skipped when generating shell commands.
+- `aliasmgr doctor` checks names for the current shell. For example, Bash skips `a/b` and reports it as invalid, while Zsh accepts it.
+- If a shell rejects an alias at runtime, aliasmgr tracks the aliases it installed successfully and retries at the next prompt. With automatic sync disabled, run `aliasmgr sync` to retry.
 - Changes made in another terminal or by manually editing the catalog are applied when the next prompt is displayed.
 - `aliasmgr sync` forces immediate reconciliation even when the stored revision matches.
 

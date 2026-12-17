@@ -1,6 +1,6 @@
 use crate::app::shell::{ShellType, shell_quote};
 use crate::catalog::types::{Alias, AliasCatalog};
-use crate::core::validation::is_valid_alias_name;
+use crate::core::validation::is_valid_alias_name_for_shell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 pub const MANAGED_ALIASES_ENV_VAR: &str = "ALIASMGR_MANAGED_ALIASES";
@@ -16,7 +16,7 @@ fn active_aliases<'a>(catalog: &'a AliasCatalog, shell: &ShellType) -> Vec<Activ
         .aliases
         .iter()
         .filter(|(name, alias)| {
-            is_valid_alias_name(name)
+            is_valid_alias_name_for_shell(name, shell)
                 && alias.enabled
                 && (!alias.global || *shell == ShellType::Zsh)
         })
@@ -63,31 +63,31 @@ pub fn generate_reconciliation_script(
         .iter()
         .map(|entry| {
             format!(
-                "{} || __aliasmgr_sync_status=$?",
-                alias_command(entry.name, entry.alias)
+                r#"if {}; then
+    __aliasmgr_managed_aliases+=${{__aliasmgr_managed_aliases:+$'\n'}}{}
+else
+    __aliasmgr_sync_status=$?
+fi"#,
+                alias_command(entry.name, entry.alias),
+                shell_quote(entry.name),
             )
         })
         .collect::<Vec<_>>()
         .join("\n");
 
-    let names = active
-        .iter()
-        .map(|entry| entry.name)
-        .collect::<Vec<_>>()
-        .join("\n");
     format!(
         r#"__aliasmgr_sync_status=0
+__aliasmgr_catalog_revision=''
 {unalias_commands}
+__aliasmgr_managed_aliases=''
 {alias_commands}
 if [ "$__aliasmgr_sync_status" -eq 0 ]; then
-    __aliasmgr_managed_aliases={}
     __aliasmgr_catalog_revision={}
     unset __aliasmgr_sync_status
 else
     unset __aliasmgr_sync_status
     false
 fi"#,
-        shell_quote(&names),
         shell_quote(&revision),
     )
 }
@@ -131,7 +131,7 @@ mod tests {
         assert!(script.contains("unalias -- 'old' 2>/dev/null || true"));
         assert!(script.contains("alias -- 'll=ls -la'"));
         assert!(script.contains("alias -- 'py=python3'"));
-        assert!(script.contains("__aliasmgr_managed_aliases='ll\npy'"));
+        assert!(script.contains("__aliasmgr_managed_aliases+="));
     }
 
     #[test]
@@ -174,7 +174,7 @@ mod tests {
             .insert("quote'alias".into(), alias("printf '%s' \"$HOME\""));
 
         let script =
-            generate_reconciliation_script(&catalog, &ShellType::Bash, "old'alias", "", false);
+            generate_reconciliation_script(&catalog, &ShellType::Zsh, "old'alias", "", false);
         assert!(script.contains("unalias -- 'old'\"'\"'alias'"));
         assert!(script.contains("alias -- 'quote'\"'\"'alias=printf '"));
         assert!(!script.contains("alias -- 'quote'alias="));

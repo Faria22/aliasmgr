@@ -237,3 +237,78 @@ alias smoke | command grep -q 'echo smoke' || exit 73
 "#;
     assert_success(run_shell("bash", script, &catalog).unwrap());
 }
+
+#[test]
+fn mixed_catalog_uses_the_same_name_rules_for_doctor_and_sync() {
+    for shell in ["bash", "zsh"] {
+        let directory = tempfile::tempdir().unwrap();
+        let script = format!(
+            r#"
+alias unrelated='echo keep'
+echo '"a/b" = "echo slash"
+other = "echo other"' > "$2"
+"$1" init {shell} --catalog "$2" > "$2.init" || exit 10
+source "$2.init" || exit 11
+alias other | grep -q 'echo other' || exit 12
+if [ "{shell}" = bash ]; then
+    aliasmgr doctor 2>"$2.errors" && exit 13
+    grep -q "ERROR: Alias 'a/b'" "$2.errors" || exit 14
+    [ "$__aliasmgr_managed_aliases" = other ] || exit 15
+else
+    aliasmgr doctor || exit 16
+    alias a/b | grep -q 'echo slash' || exit 17
+fi
+: > "$2"
+aliasmgr sync || exit 18
+alias other 2>/dev/null && exit 19
+alias a/b 2>/dev/null && exit 20
+alias unrelated | grep -q 'echo keep' || exit 21
+"#
+        );
+        assert_success(run_shell(shell, &script, &directory.path().join("catalog")).unwrap());
+    }
+}
+
+#[test]
+fn partial_sync_tracks_successes_and_retries_an_unchanged_revision() {
+    for shell in ["bash", "zsh"] {
+        let directory = tempfile::tempdir().unwrap();
+        let script = format!(
+            r#"
+alias unrelated='echo keep'
+echo 'early = "echo early"
+middle = "echo middle"
+tail_alias = "echo tail"' > "$2"
+"$1" init {shell} --catalog "$2" > "$2.init" || exit 10
+source "$2.init" || exit 11
+revision=$__aliasmgr_catalog_revision
+# Simulate a runtime rejection even though the name passed validation.
+reject_alias=1
+function alias {{
+    [ "$reject_alias" = 1 ] && [ "$2" = "middle=echo middle" ] && return 1
+    builtin alias "$@"
+}}
+aliasmgr sync && exit 12
+[ -z "$__aliasmgr_catalog_revision" ] || exit 13
+[ "$__aliasmgr_managed_aliases" = 'early
+tail_alias' ] || exit 14
+builtin alias middle 2>/dev/null && exit 15
+reject_alias=0
+__aliasmgr_prompt_sync
+alias middle | grep -q 'echo middle' || exit 16
+[ "$__aliasmgr_catalog_revision" = "$revision" ] || exit 17
+
+reject_alias=1
+aliasmgr sync && exit 18
+builtin alias middle='echo outside'
+: > "$2"
+aliasmgr sync || exit 19
+alias early 2>/dev/null && exit 20
+alias tail_alias 2>/dev/null && exit 21
+alias middle | grep -q 'echo outside' || exit 22
+alias unrelated | grep -q 'echo keep' || exit 23
+"#
+        );
+        assert_success(run_shell(shell, &script, &directory.path().join("catalog")).unwrap());
+    }
+}
