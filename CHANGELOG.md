@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Fixed
+- Allow `init --config` to generate shell setup without `HOME` or `XDG_CONFIG_HOME`.
 - Keep relative `init --catalog` and `--config` paths anchored to the initialization directory after changing directories.
 
 ## 2.0.2 - 2026-10-22
