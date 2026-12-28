@@ -35,6 +35,35 @@ fn missing_base_directories_report_configuration_error() {
 }
 
 #[test]
+fn init_exports_explicit_paths_without_base_directories() {
+    let directory = tempfile::tempdir().unwrap();
+    let config = directory.path().join("config.toml");
+    let catalog = directory.path().join("aliases.toml");
+    fs::write(&config, "").unwrap();
+    fs::write(&catalog, r#"ll = "ls -l""#).unwrap();
+
+    let output = isolated_command()
+        .args(["init", "bash", "--config"])
+        .arg(&config)
+        .arg("--catalog")
+        .arg(&catalog)
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty(), "{output:?}");
+    let script = String::from_utf8(output.stdout).unwrap();
+    assert!(script.contains(&format!(
+        "export ALIASMGR_CONFIG_PATH='{}'",
+        config.display()
+    )));
+    assert!(script.contains(&format!(
+        "export ALIASMGR_CATALOG_PATH='{}'",
+        catalog.display()
+    )));
+}
+
+#[test]
 fn explicit_configuration_does_not_hide_missing_catalog_base_directory() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config.toml");

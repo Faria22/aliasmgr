@@ -52,7 +52,12 @@ fn main() {
         InteractionMode::Interactive
     };
 
-    let loaded_config = match load_config() {
+    let config_result = match &cli.command {
+        // The generated script exports this path for later commands. The file may not exist yet.
+        Commands::Init(cmd) if cmd.config.is_some() => Ok(config::LoadedConfig::default()),
+        _ => load_config(),
+    };
+    let loaded_config = match config_result {
         Ok(config) => config,
         Err(error) => {
             eprintln!("ERROR: {error:#}");
