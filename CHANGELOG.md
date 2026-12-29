@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Fixed
+- Report inaccessible catalogs instead of treating them as empty and resetting shell aliases.
 - Allow `init --config` to generate shell setup without `HOME` or `XDG_CONFIG_HOME`.
 - Keep relative `init --catalog` and `--config` paths anchored to the initialization directory after changing directories.
 

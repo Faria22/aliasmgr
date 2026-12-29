@@ -24,11 +24,11 @@ pub fn catalog_path(path: Option<&PathBuf>) -> Result<PathBuf> {
 
 pub fn load_catalog(path: &PathBuf) -> Result<AliasCatalog> {
     info!("Loading catalog from {:?}", path);
-    if !path.exists() {
-        return Ok(AliasCatalog::new());
-    }
-
-    let content = fs::read_to_string(path)?;
+    let content = match fs::read_to_string(path) {
+        Ok(content) => content,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(AliasCatalog::new()),
+        Err(error) => return Err(error.into()),
+    };
     let document = content.parse::<DocumentMut>()?;
     if let Some((name, _)) = document.iter().find(|(_, item)| item.is_table()) {
         bail!(

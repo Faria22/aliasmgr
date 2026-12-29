@@ -42,15 +42,12 @@ fn determine_configured_file_path(
 }
 
 fn handle_configured_file_path(path: &Path, create: impl Fn(&str) -> bool) -> CatalogPathDecision {
-    if path.exists() {
-        return CatalogPathDecision::Use(Some(path.to_path_buf()));
+    // Let the catalog read or transaction report access errors with the path.
+    if matches!(path.try_exists(), Ok(false)) && !create(&path.to_string_lossy()) {
+        return CatalogPathDecision::Decline;
     }
 
-    if create(&path.to_string_lossy()) {
-        return CatalogPathDecision::Use(Some(path.to_path_buf()));
-    }
-
-    CatalogPathDecision::Decline
+    CatalogPathDecision::Use(Some(path.to_path_buf()))
 }
 
 #[cfg(test)]
