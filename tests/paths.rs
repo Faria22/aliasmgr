@@ -155,3 +155,31 @@ fn non_utf8_catalog_path_is_preserved_in_cli() {
         }
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn catalog_symlink_loop_fails_without_output_or_creation_prompt() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = directory.path().join("aliases.toml");
+    std::os::unix::fs::symlink(&catalog, &catalog).unwrap();
+
+    for args in [
+        &["doctor"][..],
+        &["shell-sync", "--force"][..],
+        &["add", "ll", "ls", "--no-input"][..],
+    ] {
+        let output = isolated_command()
+            .env("XDG_CONFIG_HOME", directory.path())
+            .env("ALIASMGR_CATALOG_PATH", &catalog)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{args:?}: {output:?}");
+        assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(catalog.to_string_lossy().as_ref()),
+            "{stderr}"
+        );
+    }
+}
