@@ -167,6 +167,42 @@ fn add_edit_and_json_listing_preserve_metadata() {
 }
 
 #[test]
+fn rename_rejects_invalid_destinations_without_rewriting_the_catalog() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = directory.path().join("aliases.toml");
+    let original = b"# keep this comment\none = 'echo one'\n";
+    fs::write(&catalog, original).unwrap();
+
+    for name in ["", "bad name", "bad=name"] {
+        for args in [
+            &["rename", "alias", "one", name][..],
+            &["rename", "one", name][..],
+        ] {
+            let output = run_aliasmgr(&catalog, args);
+            assert!(!output.status.success(), "{args:?}: {output:?}");
+            assert!(
+                String::from_utf8_lossy(&output.stderr).contains("invalid alias name"),
+                "{args:?}: {output:?}"
+            );
+            assert_eq!(fs::read(&catalog).unwrap(), original, "{args:?}");
+        }
+    }
+}
+
+#[test]
+fn rename_can_repair_an_invalid_source_name() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = directory.path().join("aliases.toml");
+    fs::write(&catalog, "'bad name' = 'echo one'\n").unwrap();
+
+    let output = run_aliasmgr(&catalog, &["rename", "bad name", "one"]);
+    assert!(output.status.success(), "{output:?}");
+    let aliases: toml::Table = fs::read_to_string(&catalog).unwrap().parse().unwrap();
+    assert!(!aliases.contains_key("bad name"));
+    assert_eq!(aliases["one"].as_str(), Some("echo one"));
+}
+
+#[test]
 fn rename_tag_merges_with_existing_tag_and_changes_every_alias() {
     let directory = tempfile::tempdir().unwrap();
     let catalog = directory.path().join("aliases.toml");
