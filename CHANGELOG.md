@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Fixed
+- Reject invalid alias rename destinations while allowing existing invalid names to be repaired.
 - Report inaccessible catalogs instead of treating them as empty and resetting shell aliases.
 - Allow `init --config` to generate shell setup without `HOME` or `XDG_CONFIG_HOME`.
 - Keep relative `init --catalog` and `--config` paths anchored to the initialization directory after changing directories.
