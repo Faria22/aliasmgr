@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Fixed
+- Preserve literal backslashes in double-quoted aliases during import.
 - Reject invalid alias rename destinations while allowing existing invalid names to be repaired.
 - Report inaccessible catalogs instead of treating them as empty and resetting shell aliases.
 - Allow `init --config` to generate shell setup without `HOME` or `XDG_CONFIG_HOME`.

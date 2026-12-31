@@ -222,3 +222,34 @@ fn all_unreadable_sources_still_succeed_without_changes() {
     );
     assert_eq!(fs::read_to_string(&catalog).unwrap(), original);
 }
+
+#[test]
+fn imports_double_quoted_commands_with_shell_escape_rules() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = directory.path().join("aliases.toml");
+    let source = directory.path().join("aliases");
+    fs::write(&catalog, "").unwrap();
+    fs::write(
+        &source,
+        r#"alias digits="grep '\d'"
+alias quoted="echo \"hello\""
+alias slash="echo \\"
+alias dollar="echo \$HOME"
+alias ticks="echo \`date\`"
+alias variable="echo $HOME"
+alias substitution="echo `date`"
+"#,
+    )
+    .unwrap();
+
+    let output = run_aliasmgr(&catalog, &["import", source.to_str().unwrap()]);
+    assert!(output.status.success(), "{output:?}");
+    let commands: std::collections::BTreeMap<String, String> =
+        toml::from_str(&fs::read_to_string(catalog).unwrap()).unwrap();
+    assert_eq!(commands.len(), 5);
+    assert_eq!(commands["digits"], r"grep '\d'");
+    assert_eq!(commands["quoted"], r#"echo "hello""#);
+    assert_eq!(commands["slash"], r"echo \");
+    assert_eq!(commands["dollar"], "echo $HOME");
+    assert_eq!(commands["ticks"], "echo `date`");
+}
