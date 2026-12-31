@@ -97,6 +97,9 @@ fn parse_shell_word(input: &str) -> Option<(String, &str)> {
                 } else if character == '\\' {
                     let (_, escaped) = chars.next()?;
                     consumed += escaped.len_utf8();
+                    if !matches!(escaped, '"' | '\\' | '$' | '`') {
+                        command.push('\\');
+                    }
                     command.push(escaped);
                     saw_content = true;
                 } else {
