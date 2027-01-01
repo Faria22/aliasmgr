@@ -72,6 +72,7 @@ Notes:
 ## Alias Catalog File
 
 - Default path: `~/.config/aliasmgr/aliases.toml` (XDG config home).
+- Inline aliases require `command` and accept `enabled`, `global`, `description`, and `tags`. Unknown fields prevent the catalog from loading or being saved.
 - Aliases and tags are saved in case-sensitive alphabetical order.
 - Catalog saves use atomic replacement, preserve existing permissions, and update symlink targets without replacing the symlink.
 - Concurrent modifying commands wait for one another, then load the latest catalog before applying their changes. Read-only commands remain available while a modifying command runs.

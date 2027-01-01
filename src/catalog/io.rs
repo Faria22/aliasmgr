@@ -37,7 +37,7 @@ pub fn load_catalog(path: &PathBuf) -> Result<AliasCatalog> {
     }
 
     let spec: AliasCatalogSpec = toml::from_str(&content)?;
-    Ok(convert_spec_to_catalog(spec))
+    convert_spec_to_catalog(spec)
 }
 
 fn build_alias_item(alias: &mut Alias) -> Item {
