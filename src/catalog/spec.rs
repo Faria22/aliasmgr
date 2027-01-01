@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use anyhow::{Result, anyhow};
 use serde::{Deserialize, Serialize};
 
 use super::types::{Alias, AliasCatalog};
@@ -10,7 +11,8 @@ fn enabled_by_default() -> bool {
     true
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct AliasSpec {
     pub command: String,
 
@@ -27,39 +29,45 @@ pub struct AliasSpec {
     pub tags: BTreeSet<String>,
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum AliasSpecTypes {
     Simple(String),
-    Detailed(AliasSpec),
+    // Decode after matching so the untagged enum cannot hide field errors.
+    Detailed(toml::Table),
 }
 
-#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Serialize, Deserialize)]
 pub struct AliasCatalogSpec {
     #[serde(flatten)]
     pub aliases: BTreeMap<String, AliasSpecTypes>,
 }
 
-pub fn convert_spec_to_catalog(spec: AliasCatalogSpec) -> AliasCatalog {
+pub fn convert_spec_to_catalog(spec: AliasCatalogSpec) -> Result<AliasCatalog> {
     let aliases = spec
         .aliases
         .into_iter()
         .map(|(name, spec)| {
             let alias = match spec {
                 AliasSpecTypes::Simple(command) => Alias::new(command, true, false),
-                AliasSpecTypes::Detailed(spec) => Alias {
-                    command: spec.command,
-                    enabled: spec.enabled,
-                    global: spec.global,
-                    description: spec.description,
-                    tags: spec.tags,
-                    detailed: true,
-                },
+                AliasSpecTypes::Detailed(table) => {
+                    let spec: AliasSpec = table
+                        .try_into()
+                        .map_err(|error| anyhow!("invalid alias '{name}': {error}"))?;
+                    Alias {
+                        command: spec.command,
+                        enabled: spec.enabled,
+                        global: spec.global,
+                        description: spec.description,
+                        tags: spec.tags,
+                        detailed: true,
+                    }
+                }
             };
-            (name, alias)
+            Ok((name, alias))
         })
-        .collect();
-    AliasCatalog { aliases }
+        .collect::<Result<_>>()?;
+    Ok(AliasCatalog { aliases })
 }
 
 #[cfg(test)]
@@ -76,7 +84,7 @@ mod tests {
             "#,
         )
         .unwrap();
-        let catalog = convert_spec_to_catalog(spec);
+        let catalog = convert_spec_to_catalog(spec).unwrap();
 
         assert!(!catalog.aliases["ll"].detailed);
         assert_eq!(

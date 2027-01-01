@@ -202,3 +202,27 @@ fn save_failure_reports_path_and_cause_and_exits_nonzero() {
         "original = \"echo original\"\n"
     );
 }
+
+#[test]
+fn unknown_alias_field_blocks_doctor_and_unrelated_save() {
+    let directory = tempfile::tempdir().unwrap();
+    let catalog = directory.path().join("aliases.toml");
+    let config = directory.path().join("config.toml");
+    fs::write(&config, "").unwrap();
+    let original = b"ll = { command = \"ls\", enabld = false }\n";
+    fs::write(&catalog, original).unwrap();
+
+    for args in [&["doctor"][..], &["--yes", "add", "new", "echo new"]] {
+        let output = command(&catalog, &config).args(args).output().unwrap();
+        assert!(
+            !output.status.success(),
+            "{args:?} accepted an unknown field"
+        );
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains("alias 'll'") && stderr.contains("unknown field `enabld`"),
+            "{stderr}"
+        );
+        assert_eq!(fs::read(&catalog).unwrap(), original);
+    }
+}
